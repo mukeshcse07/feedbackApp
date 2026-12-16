@@ -80,6 +80,8 @@
     transition: border-color .15s, box-shadow .15s;
   }
   input[type="text"]:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+  input[readonly] { background: #f4f6fa; color: var(--muted); cursor: not-allowed; font-weight: 600; }
+  input[readonly]:focus { border-color: var(--line); box-shadow: none; }
   textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
   .counter { text-align: right; font-size: 12px; color: var(--muted); margin-top: 6px; }
 
@@ -273,11 +275,13 @@
   }
 
   const urlTicket = getTicketFromUrl();
+  // Always show the Ticket number box; pre-fill and lock it when the link has an ID
+  $("#ticketField").hidden = false;
   if (urlTicket) {
+    $("#ticketNo").value = urlTicket;
+    $("#ticketNo").readOnly = true;
     $("#ticketLabel").textContent = urlTicket;
     $("#ticketPill").hidden = false;
-  } else {
-    $("#ticketField").hidden = false;
   }
 
   // Render questions
@@ -334,7 +338,7 @@
     e.preventDefault();
     $("#alert").classList.remove("show");
 
-    const ticketNo = urlTicket || $("#ticketNo").value.trim();
+    const ticketNo = $("#ticketNo").value.trim() || urlTicket;
     let firstInvalid = null;
 
     if (!ticketNo) {
