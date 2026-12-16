@@ -203,7 +203,6 @@
     "accept-language": "en-US,en;q=0.9",
     "origin": "https://cloud.yellow.ai",
     "platform": "cloud",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "priority": "u=1, i",
     "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
     "sec-ch-ua-mobile": "?0",
@@ -229,9 +228,51 @@
   const starIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.52l-5.88 3.09 1.12-6.55L2.48 9.42l6.58-.96L12 2.5z"/></svg>';
   const RATING_LABELS = { 1: "Poor", 2: "Fair", 3: "Good", 4: "Very good", 5: "Excellent" };
 
-  // Ticket number from URL: ?ticket=1234 or ?ticket_no=1234
-  const params = new URLSearchParams(location.search);
-  const urlTicket = (params.get("ticket") || params.get("ticket_no") || "").trim();
+  /* ---------- Ticket ID from a dynamic URL ----------
+     Works with any of these link formats:
+       feedback.html?ticket_no=1234     (also: ticket, ticketNo, ticket_id, ticketId, tid, id)
+       feedback.html#ticket_no=1234     (same names, after #)
+       feedback.html#1234
+       /feedback/1234   or   /feedback/1234/   (last part of the path)
+  ---------------------------------------------------- */
+  const TICKET_PARAM_NAMES = ["ticket_no", "ticket", "ticketNo", "ticket_id", "ticketId", "tid", "id"];
+  const TICKET_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;   // allowed characters in a ticket ID
+
+  function getTicketFromUrl() {
+    const clean = (v) => {
+      v = (v || "").trim();
+      try { v = decodeURIComponent(v); } catch (_) {}
+      return TICKET_PATTERN.test(v) ? v : "";
+    };
+    const findIn = (sp) => {
+      for (const name of TICKET_PARAM_NAMES) {
+        for (const [k, v] of sp) {
+          if (k.toLowerCase() === name.toLowerCase() && clean(v)) return clean(v);
+        }
+      }
+      return "";
+    };
+
+    // 1. Query string
+    let id = findIn(new URLSearchParams(location.search));
+    if (id) return id;
+
+    // 2. Hash: #ticket_no=1234 or #1234
+    const hash = location.hash.replace(/^#\/?/, "");
+    if (hash) {
+      id = hash.includes("=") ? findIn(new URLSearchParams(hash)) : clean(hash);
+      if (id) return id;
+    }
+
+    // 3. Last path segment, e.g. /feedback/1234
+    //    Must contain a digit, so a page route like /feedback isn't mistaken for a ticket.
+    const last = location.pathname.split("/").filter(Boolean).pop() || "";
+    if (last && !/\.[a-z0-9]+$/i.test(last) && /\d/.test(last)) return clean(last);
+
+    return "";
+  }
+
+  const urlTicket = getTicketFromUrl();
   if (urlTicket) {
     $("#ticketLabel").textContent = urlTicket;
     $("#ticketPill").hidden = false;
